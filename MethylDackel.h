@@ -135,6 +135,7 @@ typedef struct {
  @field lseq:   The length of seq.
  @field seq:    The sequence for the current region
  @field offset: The beginning position of seq on the relevant contig
+ @field fai:    The reference index, for alignments extending outside of seq
 */
 typedef struct {
     Config *config;
@@ -146,6 +147,7 @@ typedef struct {
     int lseq;
     char *seq;
     uint32_t offset;
+    faidx_t *fai;
 } mplp_data;
 
 /*! @function

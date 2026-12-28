@@ -204,6 +204,16 @@ lines = sum(1 for _ in open('test16_CpG.bedGraph'))
 assert lines == 49
 rm('test16_CpG.bedGraph')
 
+# Both reads in conversion.bam have all 10 CpGs methylated. One is fully converted and has an insertion,
+# the other has unconverted Cs only in its first half, so --chunkSize must not change what's excluded.
+for chunkSize in ['1000000', '50', '7']:
+    rm('test20_CpG.bedGraph')
+    check_call([MPath, 'extract', '-o', 'test20', '--minConversionEfficiency', '0.9', '--chunkSize', chunkSize, 'conversion.fa', 'conversion.bam'])
+    calls = [l.split('\t') for l in open('test20_CpG.bedGraph') if not l.startswith('track')]
+    assert len(calls) == 10
+    assert all(int(l[4]) == 1 and int(l[5]) == 0 for l in calls)
+    rm('test20_CpG.bedGraph')
+
 # Test mbias functionality
 print("Testing mbias functionality...")
 
