@@ -316,6 +316,7 @@ void *extractCalls(void *foo) {
     }
     data->config = config;
     data->hdr = hdr;
+    data->fai = fai;
     data->fp = fp;
     data->bedIdx = bedIdx;
 

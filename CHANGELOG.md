@@ -1,3 +1,8 @@
+Version 0.6.3:
+
+   * `--minConversionEfficiency` now looks at the correct reference positions after an insertion, deletion or skipped region in an alignment. Previously the rest of the alignment was compared to the wrong part of the reference, so properly converted alignments could be excluded.
+   * `--minConversionEfficiency` now always uses the whole alignment. Previously, alignments extending past the end of a chunk could cause a segfault or be excluded in only one of the chunks they overlap. (issue #152)
+
 Version 0.6.2:
 
    * With `--mergeContext`, `--minOppositeDepth`/`--maxVariantFrac` now drop the whole merged CpG/CHG when the likely variant is at its C, as they already did for a variant at its G. Previously only the C's (top-strand) calls were dropped and the site was still reported from the G's (bottom-strand) calls, so C>T variants at CpGs were kept while G>A variants were removed.

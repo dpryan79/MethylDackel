@@ -373,10 +373,28 @@ float computeEfficiency(unsigned int nMethyl, unsigned int nUMethyl) {
 
 float computeConversionEfficiency(bam1_t *b, mplp_data *ldata) {
     unsigned int nMethyl = 0, nUMethyl = 0;
-    uint32_t i, j, seqEnd = ldata->offset + ldata->lseq;  // 1-base after the end of the sequence
+    uint32_t i, j;
     uint32_t *cigar = bam_get_cigar(b), op, opLen;
-    int direction, state;
-    int pos = b->core.pos, seqPos = 0;  //position in the genome and position in the read
+    int state, seqPos = 0;  //position in the read
+    int lseq = ldata->lseq;
+    char *seq = ldata->seq, *readRef = NULL;
+    hts_pos_t offset = ldata->offset;
+    hts_pos_t pos = b->core.pos;  //position in the genome
+    //The reference needed for this alignment, with 2 bases on each side to determine the context
+    hts_pos_t start = (pos > 2) ? pos - 2 : 0;
+    hts_pos_t end = bam_endpos(b) + 2;
+
+    //Alignments can extend past either end of the current chunk's sequence
+    if(end > ldata->hdr->target_len[b->core.tid]) end = ldata->hdr->target_len[b->core.tid];
+    if(start < offset || end > offset + lseq) {
+        readRef = faidx_fetch_seq(ldata->fai, ldata->hdr->target_name[b->core.tid], start, end - 1, &lseq);
+        if(!readRef) {
+            fprintf(stderr, "Couldn't fetch the reference sequence covered by %s, so its conversion efficiency can't be determined!\n", bam_get_qname(b));
+            return 1.0;
+        }
+        seq = readRef;
+        offset = start;
+    }
 
     for(i=0; i<b->core.n_cigar; i++) {
         op = bam_cigar_op(cigar[i]);
@@ -386,16 +404,9 @@ float computeConversionEfficiency(bam1_t *b, mplp_data *ldata) {
         case 0:
         case 7:
         case 8:
-            // do something
-            for(j=0; j<opLen; j++, seqPos++) {
-                if(pos+j >= seqEnd) return computeEfficiency(nMethyl, nUMethyl);
-                if(isCpG(ldata->seq, pos+j-ldata->offset, ldata->lseq)) {
-                    continue;
-                } else if((direction = isCHG(ldata->seq, pos+j-ldata->offset, ldata->lseq))) {
-                    state = getMethylState(b, seqPos, ldata->config);
-                    if(state > 0) nMethyl++;
-                    else if(state < 0) nUMethyl++;
-                } else if((direction = isCHH(ldata->seq, pos+j-ldata->offset, ldata->lseq))) {
+            for(j=0; j<opLen; j++, seqPos++, pos++) {
+                if(isCpG(seq, pos-offset, lseq)) continue;
+                if(isCHG(seq, pos-offset, lseq) || isCHH(seq, pos-offset, lseq)) {
                     state = getMethylState(b, seqPos, ldata->config);
                     if(state > 0) nMethyl++;
                     else if(state < 0) nUMethyl++;
@@ -413,6 +424,7 @@ float computeConversionEfficiency(bam1_t *b, mplp_data *ldata) {
         }
     }
 
+    free(readRef);
     return computeEfficiency(nMethyl, nUMethyl);
 }
 
@@ -455,7 +467,7 @@ int filter_func(void *data, bam1_t *b) {
             }
         }
 
-        // This is (A) moderately expensive to compute and (B) not completely correct at chunk boundaries.
+        // This is moderately expensive to compute.
         if(ldata->config->minConversionEfficiency > 0.0) {
             if(computeConversionEfficiency(b, ldata) < ldata->config->minConversionEfficiency) continue;
         }
